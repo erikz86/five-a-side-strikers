@@ -4,7 +4,7 @@
 // sungguhan dan benih yang sama selalu memberi frame yang sama.
 import { MATCH_SECONDS, STEP } from './config.js';
 import { createRandom } from './random.js';
-import { EVENT_OVER } from './world.js';
+import { EVENT_GOAL_BLUE, EVENT_OVER } from './world.js';
 import { decideMoves, nearestBlueToBall } from './ai.js';
 import { SCREEN_OVER, SCREEN_PLAY, SCREEN_TITLE } from './render.js';
 
@@ -83,6 +83,17 @@ function autopilotStep(world, rng) {
  * membuktikan pertandingan bisa berakhir dengan gol.
  */
 export function stageShot(name, world, seed) {
+  if (name === 'goal') {
+    const goal = stageGoalShot(world, seed);
+    if (goal) return goal;
+    // Fallback: tidak ada gol biru — pakai adegan play biasa.
+    world.reset(createRandom(seed));
+    const rng = createRandom(seed + 55);
+    for (let i = 0; i < PLAY_SECONDS / STEP; i += 1) {
+      if (autopilotStep(world, rng) & EVENT_OVER) break;
+    }
+    return { screen: SCREEN_PLAY, score: null };
+  }
   if (name !== 'play' && name !== 'end') {
     world.reset(createRandom(seed));
     const rng = createRandom(seed + 77);
@@ -117,4 +128,30 @@ export function stageShot(name, world, seed) {
     if (world.state.scoreBlue + world.state.scoreRed > 0) break;
   }
   return { screen: SCREEN_OVER, score: finalScore };
+}
+
+/**
+ * Adegan 'goal': mainkan autopilot sampai BIRU mencetak gol pertama, lalu
+ * BERHENTI di tengah jeda perayaan (phase 'goal', celebrate penuh) supaya
+ * banner GOOOL! + confetti + tribun melompat tertangkap di frame. Gol MERAH
+ * atau pertandingan habis tanpa gol biru → coba benih berikut (maks 8).
+ * Bila tidak ada gol biru sama sekali, jatuh ke adegan play biasa.
+ */
+export function stageGoalShot(world, seed) {
+  for (let attempt = 0; attempt < 8; attempt += 1) {
+    const attemptSeed = seed * 100 + attempt * 13 + 7;
+    world.reset(createRandom(attemptSeed));
+    const rng = createRandom(attemptSeed + 999);
+    for (let i = 0; i < 12000; i += 1) {
+      const events = autopilotStep(world, rng);
+      if (events & EVENT_GOAL_BLUE) {
+        return { screen: SCREEN_PLAY, score: null, goal: { team: 0, attempt, step: i, seed: attemptSeed } };
+      }
+      if (events & EVENT_OVER) break;
+      if (world.state.phase === 'over') break;
+      // Gol merah: hentikan percobaan ini, coba benih berikut.
+      if (world.state.phase === 'goal') break;
+    }
+  }
+  return null;
 }

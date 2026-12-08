@@ -32,7 +32,7 @@ export const PLAYER = {
 };
 
 export const BALL = {
-  radius: 7,
+  radius: 8,
   /** Gesekan: kecepatan bola dikali faktor ini tiap detik saat bergulir bebas. */
   rollFriction: 0.55,
   /** Gravitasi untuk bola yang sedang meninggi (tembakan). */
